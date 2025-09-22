@@ -1,0 +1,51 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.1'
+        extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, dom, filter, gd, json, libxml, pdo, pdo_sqlite, phar, session, simplexml, sqlite3, tokenizer, xmlreader, xmlwriter, zip, zlib
+        
+    - name: Setup Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18'
+        
+    - name: Install PHP dependencies
+      run: |
+        cd backend
+        composer install --no-dev --optimize-autoloader
+        
+    - name: Install Node dependencies
+      run: |
+        cd frontend
+        npm ci
+        
+    - name: Build React app
+      run: |
+        cd frontend
+        npm run build
+        
+    - name: Build Docker image
+      run: |
+        docker build -t expense-tracker:latest .
+        
+    - name: Test Docker container
+      run: |
+        docker run --rm -d --name test-container -p 8001:8000 expense-tracker:latest
+        sleep 10
+        curl -f http://localhost:8001/health || exit 1
+        docker stop test-container
